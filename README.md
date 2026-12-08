@@ -32,12 +32,31 @@ npm run dev
 
 > **Tryb lokalny out-of-the-box**: Jeśli nie uzupełnisz od razu zmiennych `.env`, aplikacja automatycznie uruchamia lokalny adapter wielokartowy (`BroadcastChannel` + `localStorage`), dzięki czemu możesz od razu przetestować pełną rozgrywkę Singleplayer oraz Multiplayer otwierając dwie karty przeglądarki obok siebie.
 
-### Podłączenie produkcyjnej bazy Supabase (Darmowy plan)
-1. Utwórz darmowy projekt na [supabase.com](https://supabase.com).
-2. W zakładce **SQL Editor** wklej i uruchom skrypt migracji [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql).
-3. W **Authentication -> Providers** włącz **Email** oraz opcjonalnie **Google**.
-4. Skopiuj `.env.example` do `.env` i uzupełnij `VITE_SUPABASE_URL` oraz `VITE_SUPABASE_ANON_KEY`.
-5. (Opcjonalnie) Wdróż funkcje brzegowe z `supabase/functions/` (`supabase functions deploy join-room-check` oraz `validate-answer`).
+### Rozdzielenie baz danych: Osobna baza dla `localhost` (DEV) i osobna dla Hostingu (PROD)
+
+W darmowym planie Supabase możesz prowadzić **2 niezależne projekty w chmurze** — jeden dla pracy lokalnej (`localhost`), a drugi dla wdrożonej wersji produkcyjnej. Aplikacja automatycznie pilnuje izolacji obu baz (wraz z blokadą przypadkowego zapisu z `localhost` do bazy `PROD` podczas `npm run preview`).
+
+#### 1. Baza danych dla `localhost` (Projekt Supabase DEV)
+1. Na [supabase.com](https://supabase.com) utwórz pierwszy darmowy projekt, np. **`stop-the-footbus-dev`**.
+2. W **SQL Editor** wklej i uruchom [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql).
+3. W **Authentication -> URL Configuration** ustaw `Site URL` na `http://localhost:5173` (oraz włącz **Email** / **Google** w Providers).
+4. Skopiuj plik `.env.development.example` jako **`.env.development.local`** (plik jest ignorowany przez Git, więc nigdy nie wycieknie na hosting):
+   ```env
+   VITE_SUPABASE_DEV_URL=https://twoj-projekt-dev.supabase.co
+   VITE_SUPABASE_DEV_ANON_KEY=twoj-anon-key-dev
+   ```
+5. Po uruchomieniu `npm run dev` w nagłówku aplikacji na `localhost` zobaczysz oznaczenie **`DEV DB`**.
+
+#### 2. Baza danych dla Hostingu (Projekt Supabase PROD — np. Cloudflare Pages / Vercel)
+1. Utwórz drugi darmowy projekt na Supabase, np. **`stop-the-footbus-prod`**.
+2. W **SQL Editor** uruchom ten sam skrypt [`supabase/migrations/001_initial_schema.sql`](./supabase/migrations/001_initial_schema.sql).
+3. W **Authentication -> URL Configuration** ustaw `Site URL` na adres swojego hostingu (np. `https://stop-the-footbus.pages.dev`).
+4. W panelu hostingu (**Cloudflare Pages / Vercel -> Settings -> Environment Variables**) dodaj zmienne produkcyjne (wzór w [`.env.production.example`](./.env.production.example)):
+   ```env
+   VITE_SUPABASE_PROD_URL=https://twoj-projekt-prod.supabase.co
+   VITE_SUPABASE_PROD_ANON_KEY=twoj-anon-key-prod
+   ```
+5. (Opcjonalnie) Wdróż funkcje brzegowe z `supabase/functions/` do odpowiedniego projektu (`supabase functions deploy join-room-check --project-ref <ref>` oraz `validate-answer`). Na domenie produkcyjnej oznaczenie `DEV DB` jest automatycznie ukryte.
 
 ## Skrypty
 

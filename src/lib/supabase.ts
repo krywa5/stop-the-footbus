@@ -1,31 +1,188 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export type DatabaseEnvironmentName = 'development' | 'production';
 
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-    supabaseUrl.trim().length > 0 &&
-    supabaseAnonKey &&
-    supabaseAnonKey.trim().length > 0,
-);
+export interface SupabaseEnvInput {
+  isViteDev?: boolean;
+  hostname?: string;
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
+  supabaseDevUrl?: string;
+  supabaseDevAnonKey?: string;
+  supabaseProdUrl?: string;
+  supabaseProdAnonKey?: string;
+  allowProdDbOnLocalhost?: string;
+}
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl!, supabaseAnonKey!, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-      realtime: {
-        params: {
-          eventsPerSecond: 20,
+export interface ResolvedSupabaseConfig {
+  environment: DatabaseEnvironmentName;
+  isLocalhost: boolean;
+  url: string | null;
+  anonKey: string | null;
+  isConfigured: boolean;
+  isSameUrlWarning: boolean;
+  storageNamespace: string;
+}
+
+export function isLocalhostHostname(hostname: string | undefined): boolean {
+  if (!hostname) return false;
+  const h = hostname.trim().toLowerCase();
+  return (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '[::1]' ||
+    h === '::1' ||
+    h.endsWith('.localhost') ||
+    h.endsWith('.local')
+  );
+}
+
+function cleanEnvValue(val: string | undefined): string | null {
+  const trimmed = val?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Resolves completely separate Supabase database credentials for:
+ * - `localhost` / development (`.env.development` / `VITE_SUPABASE_DEV_*`)
+ * - hosted production (`.env.production` / hosting dashboard `VITE_SUPABASE_PROD_*` or `VITE_SUPABASE_*`)
+ */
+export function resolveSupabaseEnvironment(
+  input: SupabaseEnvInput,
+): ResolvedSupabaseConfig {
+  const localHost = isLocalhostHostname(input.hostname);
+  const isDevEnvironment = Boolean(input.isViteDev) || localHost;
+
+  const devUrl = cleanEnvValue(input.supabaseDevUrl);
+  const devKey = cleanEnvValue(input.supabaseDevAnonKey);
+  const prodUrl = cleanEnvValue(input.supabaseProdUrl);
+  const prodKey = cleanEnvValue(input.supabaseProdAnonKey);
+  const genericUrl = cleanEnvValue(input.supabaseUrl);
+  const genericKey = cleanEnvValue(input.supabaseAnonKey);
+
+  const isSameUrlWarning = Boolean(
+    devUrl && prodUrl && devUrl.toLowerCase() === prodUrl.toLowerCase(),
+  );
+
+  if (isDevEnvironment) {
+    // 1. Prefer explicit DEV variables
+    if (devUrl && devKey) {
+      return {
+        environment: 'development',
+        isLocalhost: localHost,
+        url: devUrl,
+        anonKey: devKey,
+        isConfigured: true,
+        isSameUrlWarning,
+        storageNamespace: 'footbus_dev',
+      };
+    }
+
+    // 2. In `npm run dev` (which loads `.env.development` / `.env.development.local`), accept generic VITE_SUPABASE_URL
+    if (input.isViteDev && genericUrl && genericKey) {
+      return {
+        environment: 'development',
+        isLocalhost: localHost,
+        url: genericUrl,
+        anonKey: genericKey,
+        isConfigured: true,
+        isSameUrlWarning,
+        storageNamespace: 'footbus_dev',
+      };
+    }
+
+    // 3. Guard against `npm run preview` on localhost accidentally writing into PROD DB unless explicitly opted in
+    const allowProdOnLocal =
+      cleanEnvValue(input.allowProdDbOnLocalhost)?.toLowerCase() === 'true';
+    if (allowProdOnLocal) {
+      const fallbackUrl = prodUrl ?? genericUrl;
+      const fallbackKey = prodKey ?? genericKey;
+      if (fallbackUrl && fallbackKey) {
+        return {
+          environment: 'production',
+          isLocalhost: localHost,
+          url: fallbackUrl,
+          anonKey: fallbackKey,
+          isConfigured: true,
+          isSameUrlWarning,
+          storageNamespace: 'footbus_prod',
+        };
+      }
+    }
+
+    return {
+      environment: 'development',
+      isLocalhost: localHost,
+      url: null,
+      anonKey: null,
+      isConfigured: false,
+      isSameUrlWarning,
+      storageNamespace: 'footbus_dev',
+    };
+  }
+
+  // Hosted production domain (e.g. Cloudflare Pages, Vercel, custom domain)
+  const resolvedProdUrl = prodUrl ?? genericUrl;
+  const resolvedProdKey = prodKey ?? genericKey;
+  const prodConfigured = Boolean(resolvedProdUrl && resolvedProdKey);
+
+  return {
+    environment: 'production',
+    isLocalhost: false,
+    url: prodConfigured ? resolvedProdUrl : null,
+    anonKey: prodConfigured ? resolvedProdKey : null,
+    isConfigured: prodConfigured,
+    isSameUrlWarning,
+    storageNamespace: 'footbus_prod',
+  };
+}
+
+const currentHostname =
+  typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+
+export const databaseEnv: ResolvedSupabaseConfig = resolveSupabaseEnvironment({
+  isViteDev: import.meta.env.DEV,
+  hostname: currentHostname,
+  supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
+  supabaseDevUrl: import.meta.env.VITE_SUPABASE_DEV_URL as string | undefined,
+  supabaseDevAnonKey: import.meta.env.VITE_SUPABASE_DEV_ANON_KEY as
+    | string
+    | undefined,
+  supabaseProdUrl: import.meta.env.VITE_SUPABASE_PROD_URL as string | undefined,
+  supabaseProdAnonKey: import.meta.env.VITE_SUPABASE_PROD_ANON_KEY as
+    | string
+    | undefined,
+  allowProdDbOnLocalhost: import.meta.env
+    .VITE_ALLOW_PROD_DB_ON_LOCALHOST as string | undefined,
+});
+
+if (databaseEnv.isSameUrlWarning && typeof console !== 'undefined') {
+  console.warn(
+    '[Stop the Footbus] Uwaga: VITE_SUPABASE_DEV_URL oraz VITE_SUPABASE_PROD_URL wskazują na tę samą bazę danych!',
+  );
+}
+
+export const isSupabaseConfigured = databaseEnv.isConfigured;
+
+export const supabase: SupabaseClient | null =
+  databaseEnv.isConfigured && databaseEnv.url && databaseEnv.anonKey
+    ? createClient(databaseEnv.url, databaseEnv.anonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storageKey: `${databaseEnv.storageNamespace}_auth_token`,
         },
-      },
-    })
-  : null;
+        realtime: {
+          params: {
+            eventsPerSecond: 20,
+          },
+        },
+      })
+    : null;
 
-const GUEST_TOKEN_STORAGE_KEY = 'footbus_device_guest_token';
+const GUEST_TOKEN_STORAGE_KEY = `${databaseEnv.storageNamespace}_device_guest_token`;
 
 /**
  * Persistent anonymous device token used to identify guest sessions across tabs/reloads

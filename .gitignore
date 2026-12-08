@@ -5,5 +5,5 @@ storybook-static
 *.local
 .env
 .env.*
-!.env.example
+!.env*.example
 coverage

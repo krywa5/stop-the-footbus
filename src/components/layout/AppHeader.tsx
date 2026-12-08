@@ -24,6 +24,7 @@ import {
 import { PlayerIdentityBadge } from '@/components/game/PlayerIdentityBadge';
 import { AuthModal } from '@/components/auth/AuthModal';
 import { AUTH_PROFILE_QUERY_KEY, useAuthProfile } from '@/hooks/useAuthProfile';
+import { databaseEnv } from '@/lib/supabase';
 import { signOutUser } from '@/services/authService';
 import { usePreferencesStore } from '@/store/usePreferencesStore';
 import { resolveProfileDisplayName } from '@/lib/utils';
@@ -65,6 +66,18 @@ export const AppHeader: React.FC = () => {
               <span className="text-base sm:text-lg">
                 Stop the <span className="text-emerald-400">Footbus</span>
               </span>
+              {databaseEnv.environment === 'development' && (
+                <span
+                  title={
+                    databaseEnv.isConfigured
+                      ? `Połączono z bazą DEV (${databaseEnv.url})`
+                      : 'Lokalny tryb wielokartowy (brak kluczy DEV w .env.development.local)'
+                  }
+                  className="hidden sm:inline-flex items-center rounded-md border border-amber-400/40 bg-amber-950/60 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300"
+                >
+                  {databaseEnv.isConfigured ? 'DEV DB' : 'LOCAL'}
+                </span>
+              )}
             </Link>
 
             <nav className="hidden md:flex items-center gap-1">
