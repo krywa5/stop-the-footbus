@@ -1,9 +1,26 @@
 import { clsx, type ClassValue } from 'clsx';
+import type { UseFormRegisterReturn } from 'react-hook-form';
 import { twMerge } from 'tailwind-merge';
 import type { UserProfile } from '@/types/game';
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
+}
+
+/**
+ * Maps react-hook-form's `register(...)` `{ ref, ...rest }` onto `{ inputRef: ref, ...rest }`
+ * so `React.FC` Input components in React 18 receive the DOM `<input>` ref cleanly.
+ */
+export function registerInput<TFieldName extends string>(
+  registration: UseFormRegisterReturn<TFieldName>,
+): Omit<UseFormRegisterReturn<TFieldName>, 'ref'> & {
+  inputRef: UseFormRegisterReturn<TFieldName>['ref'];
+} {
+  const { ref, ...rest } = registration;
+  return {
+    ...rest,
+    inputRef: ref,
+  };
 }
 
 /**

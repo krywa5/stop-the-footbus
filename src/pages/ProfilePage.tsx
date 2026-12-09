@@ -49,6 +49,7 @@ import {
   cn,
   formatDateTime,
   PRESET_AVATARS,
+  registerInput,
   resolveProfileDisplayName,
 } from '@/lib/utils';
 import { showToast } from '@/store/useToastStore';
@@ -278,7 +279,7 @@ export const ProfilePage: React.FC = () => {
                 </Label>
                 <Input
                   id="prof-firstname"
-                  {...form.register('firstName')}
+                  {...registerInput(form.register('firstName'))}
                 />
                 {form.formState.errors.firstName && (
                   <p className="text-xs text-red-400">
@@ -292,7 +293,7 @@ export const ProfilePage: React.FC = () => {
                 <Input
                   id="prof-nick"
                   placeholder="Zostaw puste, aby używać imienia"
-                  {...form.register('nick')}
+                  {...registerInput(form.register('nick'))}
                 />
                 <p className="text-[11px] text-muted-foreground">
                   {t('profile.nickHint')}

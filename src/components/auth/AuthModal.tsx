@@ -24,18 +24,29 @@ import {
   signInWithGoogle,
 } from '@/services/authService';
 import { AUTH_PROFILE_QUERY_KEY } from '@/hooks/useAuthProfile';
+import { registerInput } from '@/lib/utils';
 import { showToast } from '@/store/useToastStore';
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Podaj poprawny adres e-mail'),
-  password: z.string().min(6, 'Hasło musi mieć minimum 6 znaków'),
+  email: z
+    .string({ required_error: 'Podaj adres e-mail' })
+    .trim()
+    .email('Podaj poprawny adres e-mail'),
+  password: z
+    .string({ required_error: 'Podaj hasło' })
+    .min(6, 'Hasło musi mieć minimum 6 znaków'),
 });
 
 const registerSchema = z.object({
-  email: z.string().trim().email('Podaj poprawny adres e-mail'),
-  password: z.string().min(6, 'Hasło musi mieć minimum 6 znaków'),
+  email: z
+    .string({ required_error: 'Podaj adres e-mail' })
+    .trim()
+    .email('Podaj poprawny adres e-mail'),
+  password: z
+    .string({ required_error: 'Podaj hasło' })
+    .min(6, 'Hasło musi mieć minimum 6 znaków'),
   firstName: z
-    .string()
+    .string({ required_error: 'Podaj swoje imię' })
     .trim()
     .min(2, 'Imię musi mieć min. 2 znaki')
     .max(30, 'Maksymalnie 30 znaków'),
@@ -178,7 +189,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
                   type="email"
                   autoComplete="email"
                   placeholder="zawodnik@klub.pl"
-                  {...loginForm.register('email')}
+                  {...registerInput(loginForm.register('email'))}
                 />
                 {loginForm.formState.errors.email && (
                   <p className="text-xs text-red-400">
@@ -194,7 +205,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
                   type="password"
                   autoComplete="current-password"
                   placeholder="••••••••"
-                  {...loginForm.register('password')}
+                  {...registerInput(loginForm.register('password'))}
                 />
                 {loginForm.formState.errors.password && (
                   <p className="text-xs text-red-400">
@@ -225,7 +236,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
                   <Input
                     id="reg-firstname"
                     placeholder="np. Robert"
-                    {...registerForm.register('firstName')}
+                    {...registerInput(registerForm.register('firstName'))}
                   />
                   {registerForm.formState.errors.firstName && (
                     <p className="text-xs text-red-400">
@@ -239,7 +250,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
                   <Input
                     id="reg-nick"
                     placeholder="np. Lewy9"
-                    {...registerForm.register('nick')}
+                    {...registerInput(registerForm.register('nick'))}
                   />
                   {registerForm.formState.errors.nick && (
                     <p className="text-xs text-red-400">
@@ -256,7 +267,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
                   type="email"
                   autoComplete="email"
                   placeholder="zawodnik@klub.pl"
-                  {...registerForm.register('email')}
+                  {...registerInput(registerForm.register('email'))}
                 />
                 {registerForm.formState.errors.email && (
                   <p className="text-xs text-red-400">
@@ -272,7 +283,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
                   type="password"
                   autoComplete="new-password"
                   placeholder="••••••••"
-                  {...registerForm.register('password')}
+                  {...registerInput(registerForm.register('password'))}
                 />
                 {registerForm.formState.errors.password && (
                   <p className="text-xs text-red-400">

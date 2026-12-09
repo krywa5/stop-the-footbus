@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ALL_CATEGORIES, type CategoryId, type RoomSettings } from '@/types/game';
-import { cn } from '@/lib/utils';
+import { cn, registerInput } from '@/lib/utils';
 
 const roomConfigSchema = z.object({
   roomName: z.string().trim().max(40).optional(),
@@ -144,7 +144,7 @@ export const RoomConfigModal: React.FC<RoomConfigModalProps> = ({
                 <Input
                   id="room-name"
                   placeholder={t('roomConfig.roomNamePlaceholder')}
-                  {...form.register('roomName')}
+                  {...registerInput(form.register('roomName'))}
                 />
               </div>
 

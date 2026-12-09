@@ -140,22 +140,40 @@ export function resolveSupabaseEnvironment(
 const currentHostname =
   typeof window !== 'undefined' ? window.location.hostname : 'localhost';
 
-export const databaseEnv: ResolvedSupabaseConfig = resolveSupabaseEnvironment({
-  isViteDev: import.meta.env.DEV,
-  hostname: currentHostname,
-  supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
-  supabaseDevUrl: import.meta.env.VITE_SUPABASE_DEV_URL as string | undefined,
-  supabaseDevAnonKey: import.meta.env.VITE_SUPABASE_DEV_ANON_KEY as
-    | string
-    | undefined,
-  supabaseProdUrl: import.meta.env.VITE_SUPABASE_PROD_URL as string | undefined,
-  supabaseProdAnonKey: import.meta.env.VITE_SUPABASE_PROD_ANON_KEY as
-    | string
-    | undefined,
-  allowProdDbOnLocalhost: import.meta.env
-    .VITE_ALLOW_PROD_DB_ON_LOCALHOST as string | undefined,
-});
+const isVitestRuntime = import.meta.env.MODE === 'test';
+
+export const databaseEnv: ResolvedSupabaseConfig = isVitestRuntime
+  ? {
+      environment: 'development',
+      isLocalhost: true,
+      url: null,
+      anonKey: null,
+      isConfigured: false,
+      isSameUrlWarning: false,
+      storageNamespace: 'footbus_test',
+    }
+  : resolveSupabaseEnvironment({
+      isViteDev: import.meta.env.DEV,
+      hostname: currentHostname,
+      supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+      supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as
+        | string
+        | undefined,
+      supabaseDevUrl: import.meta.env.VITE_SUPABASE_DEV_URL as
+        | string
+        | undefined,
+      supabaseDevAnonKey: import.meta.env.VITE_SUPABASE_DEV_ANON_KEY as
+        | string
+        | undefined,
+      supabaseProdUrl: import.meta.env.VITE_SUPABASE_PROD_URL as
+        | string
+        | undefined,
+      supabaseProdAnonKey: import.meta.env.VITE_SUPABASE_PROD_ANON_KEY as
+        | string
+        | undefined,
+      allowProdDbOnLocalhost: import.meta.env
+        .VITE_ALLOW_PROD_DB_ON_LOCALHOST as string | undefined,
+    });
 
 if (databaseEnv.isSameUrlWarning && typeof console !== 'undefined') {
   console.warn(
