@@ -12,6 +12,7 @@ export interface PlayerIdentityBadgeProps {
   isCurrentUser?: boolean;
   youLabel?: string;
   size?: 'sm' | 'md';
+  compactMobile?: boolean;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export const PlayerIdentityBadge: React.FC<PlayerIdentityBadgeProps> = ({
   isCurrentUser = false,
   youLabel = 'Ty',
   size = 'md',
+  compactMobile = false,
   className,
 }) => {
   const initials = (displayName || 'G')
@@ -33,19 +35,47 @@ export const PlayerIdentityBadge: React.FC<PlayerIdentityBadgeProps> = ({
     .join('');
 
   return (
-    <div className={cn('inline-flex items-center gap-2.5 min-w-0', className)}>
-      <Avatar className={cn(size === 'sm' ? 'h-7 w-7' : 'h-9 w-9')}>
-        {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
-        <AvatarFallback className={cn(size === 'sm' && 'text-[10px]')}>
-          {initials || 'G'}
-        </AvatarFallback>
-      </Avatar>
+    <div
+      className={cn(
+        'inline-flex items-center min-w-0 max-w-full',
+        compactMobile ? 'gap-0 sm:gap-2' : 'gap-2.5',
+        className,
+      )}
+    >
+      <div className="relative shrink-0">
+        <Avatar
+          className={cn(
+            compactMobile
+              ? 'h-8 w-8 sm:h-7 sm:w-7'
+              : size === 'sm'
+                ? 'h-7 w-7'
+                : 'h-9 w-9',
+          )}
+        >
+          {avatarUrl ? <AvatarImage src={avatarUrl} alt={displayName} /> : null}
+          <AvatarFallback className={cn(size === 'sm' && 'text-[10px]')}>
+            {initials || 'G'}
+          </AvatarFallback>
+        </Avatar>
 
-      <div className="flex items-center gap-1.5 min-w-0">
+        {compactMobile && rankPoints >= 5 && (
+          <span className="pointer-events-none absolute -bottom-1 -right-1 flex items-center justify-center rounded-full bg-background/95 p-0.5 shadow sm:hidden">
+            <RankStar points={rankPoints} size="sm" />
+          </span>
+        )}
+      </div>
+
+      <div
+        className={cn(
+          'items-center gap-1.5 min-w-0',
+          compactMobile ? 'hidden sm:flex' : 'flex',
+        )}
+      >
         <span
           className={cn(
             'truncate font-semibold text-foreground',
             size === 'sm' ? 'text-xs' : 'text-sm',
+            compactMobile && 'max-w-[120px] md:max-w-[150px] lg:max-w-[180px]',
           )}
         >
           {displayName}
