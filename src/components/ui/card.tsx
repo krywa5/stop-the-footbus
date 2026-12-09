@@ -17,7 +17,7 @@ export const Card: React.FC<CardProps> = ({ className, ...props }) => {
 
 export const CardHeader: React.FC<CardProps> = ({ className, ...props }) => {
   return (
-    <div className={cn('flex flex-col space-y-1.5 p-5 sm:p-6', className)} {...props} />
+    <div className={cn('flex flex-col space-y-1.5 p-6', className)} {...props} />
   );
 };
 
@@ -41,11 +41,19 @@ export const CardDescription: React.FC<CardDescriptionProps> = ({ className, ...
 };
 
 export const CardContent: React.FC<CardProps> = ({ className, ...props }) => {
-  return <div className={cn('p-5 pt-0 sm:p-6 sm:pt-0', className)} {...props} />;
+  return (
+    <div
+      className={cn('p-6 [&:not(:first-child)]:pt-0', className)}
+      {...props}
+    />
+  );
 };
 
 export const CardFooter: React.FC<CardProps> = ({ className, ...props }) => {
   return (
-    <div className={cn('flex items-center p-5 pt-0 sm:p-6 sm:pt-0', className)} {...props} />
+    <div
+      className={cn('flex items-center p-6 [&:not(:first-child)]:pt-0', className)}
+      {...props}
+    />
   );
 };

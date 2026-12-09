@@ -7,3 +7,6 @@ storybook-static
 .env.*
 !.env*.example
 coverage
+.wrangler
+.dev.vars*
+
