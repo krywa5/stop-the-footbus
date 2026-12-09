@@ -162,6 +162,12 @@ export type RoomPhase =
   | 'round_results'
   | 'match_finished';
 
+export interface RoomModerationNotice {
+  targetParticipantId: string;
+  action: 'kick' | 'ban_room' | 'ban_global';
+  at: string;
+}
+
 export interface MultiplayerRoom {
   id: string;
   code: string;
@@ -177,6 +183,7 @@ export interface MultiplayerRoom {
   usedLetters: LatinLetter[];
   currentRoundNumber: number;
   rounds: RoundRecord[];
+  lastModeration?: RoomModerationNotice | null;
   createdAt: string;
   updatedAt: string;
 }

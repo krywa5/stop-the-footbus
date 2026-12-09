@@ -170,6 +170,7 @@ function mapDbRowToRoom(row: {
     usedLetters: st.usedLetters ?? [],
     currentRoundNumber: st.currentRoundNumber ?? 0,
     rounds: st.rounds ?? [],
+    lastModeration: st.lastModeration ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -201,6 +202,7 @@ async function saveRoomState(room: MultiplayerRoom): Promise<MultiplayerRoom> {
           usedLetters: updatedRoom.usedLetters,
           currentRoundNumber: updatedRoom.currentRoundNumber,
           rounds: updatedRoom.rounds,
+          lastModeration: updatedRoom.lastModeration ?? null,
         },
         updated_at: updatedRoom.updatedAt,
       })
@@ -532,23 +534,33 @@ export async function moderateRoomParticipant(params: {
     participants: room.participants.filter(
       (p) => p.participantId !== params.targetParticipantId,
     ),
+    lastModeration: {
+      targetParticipantId: params.targetParticipantId,
+      action: params.action,
+      at: new Date().toISOString(),
+    },
   });
 
-  // Notify kicked/banned client immediately
+  // Notify kicked/banned client immediately (works both if channel is already subscribed or new)
   if (isSupabaseConfigured && supabase) {
     const ch = supabase.channel(`room_events:${room.code}`);
-    ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        void ch.send({
-          type: 'broadcast',
-          event: 'moderation',
-          payload: {
-            targetParticipantId: params.targetParticipantId,
-            action: params.action,
-          },
-        });
-      }
-    });
+    const broadcastPayload = {
+      type: 'broadcast' as const,
+      event: 'moderation',
+      payload: {
+        targetParticipantId: params.targetParticipantId,
+        action: params.action,
+      },
+    };
+    if (ch.state === 'joined') {
+      void ch.send(broadcastPayload);
+    } else {
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          void ch.send(broadcastPayload);
+        }
+      });
+    }
   } else {
     getLocalBroadcastChannel()?.postMessage({
       type:

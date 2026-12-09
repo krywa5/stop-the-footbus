@@ -88,13 +88,15 @@ describe('Multiplayer Rooms — Public/Private Visibility, Kick, Room Ban, Globa
       rankPoints: 10,
     });
 
-    // 1. KICK: Player B is removed, but CAN rejoin Room A
+    // 1. KICK: Player B is removed with durable lastModeration='kick' notice, and CAN rejoin Room A manually
     const afterKick = await moderateRoomParticipant({
       roomCode: roomA.code,
       targetParticipantId: 'user_player_b',
       action: 'kick',
     });
     expect(afterKick.participants).toHaveLength(1);
+    expect(afterKick.lastModeration?.targetParticipantId).toBe('user_player_b');
+    expect(afterKick.lastModeration?.action).toBe('kick');
 
     const rejoined = await joinMultiplayerRoom({
       code: roomA.code,

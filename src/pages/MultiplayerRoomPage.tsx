@@ -79,7 +79,18 @@ export const MultiplayerRoomPage: React.FC = () => {
   const [rankPointsAwarded, setRankPointsAwarded] = useState(0);
 
   const recordedMatchCycleRef = useRef<string | null>(null);
+  const wasParticipantRef = useRef(false);
+  const isLeavingOrRemovedRef = useRef(false);
+  const joinInFlightRef = useRef(false);
   const participantId = getOrCreateTabParticipantId(profile?.id ?? null);
+
+  // Reset per-room lifecycle guards when navigating to a different room code
+  useEffect(() => {
+    wasParticipantRef.current = false;
+    isLeavingOrRemovedRef.current = false;
+    joinInFlightRef.current = false;
+    setJoinBlockReason(null);
+  }, [code]);
 
   const roomQueryKey = ['room', code.toUpperCase()] as const;
 
@@ -118,6 +129,8 @@ export const MultiplayerRoomPage: React.FC = () => {
 
   const performJoin = useCallback(
     async (displayName: string) => {
+      if (joinInFlightRef.current || isLeavingOrRemovedRef.current) return;
+      joinInFlightRef.current = true;
       try {
         await joinMultiplayerRoom({
           code,
@@ -126,6 +139,7 @@ export const MultiplayerRoomPage: React.FC = () => {
           avatarUrl: profile?.avatarUrl ?? null,
           rankPoints: profile?.rankPoints ?? 0,
         });
+        wasParticipantRef.current = true;
         setJoinBlockReason(null);
         await queryClient.invalidateQueries({ queryKey: roomQueryKey });
       } catch (err) {
@@ -138,14 +152,65 @@ export const MultiplayerRoomPage: React.FC = () => {
             'destructive',
           );
         }
+      } finally {
+        joinInFlightRef.current = false;
       }
     },
     [code, profile, queryClient, roomQueryKey],
   );
 
-  // Auto-join when logged in OR when guest already has a saved nick
+  // Track when the current user is confirmed inside the room
   useEffect(() => {
-    if (authLoading || !room || isParticipant || joinBlockReason) return;
+    if (isParticipant) {
+      wasParticipantRef.current = true;
+    }
+  }, [isParticipant]);
+
+  // Detect removal (kick or ban) from durable room state even if a realtime broadcast packet was missed
+  useEffect(() => {
+    if (
+      !room ||
+      isParticipant ||
+      !wasParticipantRef.current ||
+      isLeavingOrRemovedRef.current
+    ) {
+      return;
+    }
+
+    isLeavingOrRemovedRef.current = true;
+    const mod =
+      room.lastModeration?.targetParticipantId === participantId
+        ? room.lastModeration.action
+        : 'kick';
+
+    if (mod === 'ban_room') {
+      setJoinBlockReason('banned_from_room');
+      showToast(t('moderation.bannedFromRoomError'), undefined, 'destructive');
+    } else if (mod === 'ban_global') {
+      setJoinBlockReason('banned_by_host_globally');
+      showToast(
+        t('moderation.bannedByHostGloballyError'),
+        undefined,
+        'destructive',
+      );
+    } else {
+      showToast(t('moderation.kickedNotice'), undefined, 'destructive');
+      void navigate({ to: '/' });
+    }
+  }, [room, isParticipant, participantId, navigate, t]);
+
+  // Auto-join on initial entry ONLY (never auto-rejoin after being kicked or leaving!)
+  useEffect(() => {
+    if (
+      authLoading ||
+      !room ||
+      isParticipant ||
+      joinBlockReason ||
+      wasParticipantRef.current ||
+      isLeavingOrRemovedRef.current
+    ) {
+      return;
+    }
 
     if (profile) {
       void performJoin(resolveProfileDisplayName(profile));
@@ -169,6 +234,8 @@ export const MultiplayerRoomPage: React.FC = () => {
         void queryClient.invalidateQueries({ queryKey: roomQueryKey });
       },
       onModerated: (kind) => {
+        if (isLeavingOrRemovedRef.current) return;
+        isLeavingOrRemovedRef.current = true;
         if (kind === 'kick') {
           showToast(t('moderation.kickedNotice'), undefined, 'destructive');
           void navigate({ to: '/' });
@@ -239,6 +306,7 @@ export const MultiplayerRoomPage: React.FC = () => {
   };
 
   const handleLeave = async () => {
+    isLeavingOrRemovedRef.current = true;
     await leaveMultiplayerRoom(code, participantId);
     void navigate({ to: '/' });
   };
@@ -303,6 +371,10 @@ export const MultiplayerRoomPage: React.FC = () => {
         </Card>
       </div>
     );
+  }
+
+  if (isLeavingOrRemovedRef.current) {
+    return null;
   }
 
   // 3. Guest Nick Prompt (only when user is NOT logged in and hasn't provided a nick yet)
