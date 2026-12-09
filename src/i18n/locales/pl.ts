@@ -173,6 +173,11 @@ export const pl = {
     nickOptionalLabel: 'Nick w grze (opcjonalnie — zastąpi imię przy stole)',
     loginSubmit: 'Zaloguj się',
     registerSubmit: 'Załóż darmowe konto',
+    confirmEmailTitle: 'Potwierdź swój adres e-mail',
+    confirmEmailBody:
+      'Wysłaliśmy link aktywacyjny na adres {{email}}. Otwórz skrzynkę pocztową (sprawdź też folder Spam / Oferty) i kliknij link, aby aktywować konto i móc się zalogować.',
+    confirmEmailGoToLogin: 'Przejdź do logowania',
+    confirmEmailDone: 'Rozumiem, zamknij',
   },
   profile: {
     title: 'Profil zawodnika',

@@ -98,12 +98,17 @@ export async function getCurrentProfile(): Promise<UserProfile | null> {
   return users[uid]?.profile ?? null;
 }
 
+export interface RegisterWithEmailResult {
+  profile: UserProfile;
+  requiresEmailConfirmation: boolean;
+}
+
 export async function registerWithEmail(params: {
   email: string;
   password: string;
   firstName: string;
   nick?: string;
-}): Promise<UserProfile> {
+}): Promise<RegisterWithEmailResult> {
   const cleanEmail = params.email.trim().toLowerCase();
   const cleanFirstName = params.firstName.trim();
   const cleanNick = params.nick?.trim() ? params.nick.trim() : null;
@@ -113,6 +118,8 @@ export async function registerWithEmail(params: {
       email: cleanEmail,
       password: params.password,
       options: {
+        emailRedirectTo:
+          typeof window !== 'undefined' ? window.location.origin : undefined,
         data: {
           first_name: cleanFirstName,
           nick: cleanNick,
@@ -122,20 +129,25 @@ export async function registerWithEmail(params: {
     if (error) throw new Error(error.message);
     if (!data.user) throw new Error('Nie udało się utworzyć konta.');
 
-    const profile = await getCurrentProfile();
-    if (profile) return profile;
+    const requiresEmailConfirmation = !data.session;
+    const profile = !requiresEmailConfirmation
+      ? await getCurrentProfile()
+      : null;
 
     return {
-      id: data.user.id,
-      email: cleanEmail,
-      firstName: cleanFirstName,
-      nick: cleanNick,
-      avatarUrl: null,
-      rankPoints: 0,
-      gamesPlayed: 0,
-      gamesWon: 0,
-      highestScore: 0,
-      createdAt: new Date().toISOString(),
+      requiresEmailConfirmation,
+      profile: profile ?? {
+        id: data.user.id,
+        email: cleanEmail,
+        firstName: cleanFirstName,
+        nick: cleanNick,
+        avatarUrl: null,
+        rankPoints: 0,
+        gamesPlayed: 0,
+        gamesWon: 0,
+        highestScore: 0,
+        createdAt: new Date().toISOString(),
+      },
     };
   }
 
@@ -168,7 +180,7 @@ export async function registerWithEmail(params: {
   writeLocalUsers(users);
   localStorage.setItem(LOCAL_SESSION_KEY, id);
   window.dispatchEvent(new Event('footbus-auth-changed'));
-  return profile;
+  return { profile, requiresEmailConfirmation: false };
 }
 
 export async function signInWithEmail(params: {

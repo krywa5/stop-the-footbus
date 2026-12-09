@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Chrome, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { Chrome, Loader2, LogIn, MailCheck, UserPlus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -70,6 +70,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<
+    string | null
+  >(null);
+
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setPendingConfirmationEmail(null);
+    }
+    onOpenChange(nextOpen);
+  };
 
   const loginForm = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -102,15 +113,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
   const handleRegisterSubmit = async (values: RegisterFormValues) => {
     setIsLoading(true);
     try {
-      await registerWithEmail({
+      const result = await registerWithEmail({
         email: values.email,
         password: values.password,
         firstName: values.firstName,
         nick: values.nick || undefined,
       });
+
+      if (result.requiresEmailConfirmation) {
+        setPendingConfirmationEmail(values.email.trim());
+        registerForm.reset();
+        showToast(
+          t('auth.confirmEmailTitle'),
+          `Sprawdź skrzynkę ${values.email.trim()} i kliknij link aktywacyjny.`,
+          'success',
+        );
+        return;
+      }
+
       await queryClient.invalidateQueries({ queryKey: AUTH_PROFILE_QUERY_KEY });
       showToast('Konto utworzone! Powodzenia na boisku!', undefined, 'success');
-      onOpenChange(false);
+      handleDialogOpenChange(false);
     } catch (err) {
       showToast(
         'Błąd rejestracji',
@@ -143,35 +166,84 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t('auth.modalTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('game.loginToSavePrompt')}
-          </DialogDescription>
-        </DialogHeader>
+        {pendingConfirmationEmail ? (
+          <div className="space-y-4 py-2 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-500/40 bg-emerald-950/60 text-emerald-400 shadow-lg">
+              <MailCheck className="h-7 w-7" />
+            </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="w-full font-semibold"
-          disabled={isLoading}
-          onClick={handleGoogleLogin}
-        >
-          <Chrome className="h-4 w-4 text-emerald-400" />
-          {t('auth.googleBtn')}
-        </Button>
+            <DialogHeader className="text-center space-y-2">
+              <DialogTitle className="text-center text-xl">
+                {t('auth.confirmEmailTitle')}
+              </DialogTitle>
+              <DialogDescription className="text-center leading-relaxed text-foreground/85">
+                {t('auth.confirmEmailBody', {
+                  email: pendingConfirmationEmail,
+                })}
+              </DialogDescription>
+            </DialogHeader>
 
-        <div className="relative flex items-center justify-center py-1">
-          <Separator />
-          <span className="absolute bg-card px-2.5 text-xs uppercase text-muted-foreground">
-            {t('auth.orEmail')}
-          </span>
-        </div>
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3.5 py-2.5 text-xs font-mono font-semibold text-emerald-200 break-all">
+              {pendingConfirmationEmail}
+            </div>
 
-        <Tabs defaultValue="login" className="w-full">
+            <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  loginForm.setValue('email', pendingConfirmationEmail);
+                  setPendingConfirmationEmail(null);
+                  setActiveTab('login');
+                }}
+              >
+                {t('auth.confirmEmailGoToLogin')}
+              </Button>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => handleDialogOpenChange(false)}
+              >
+                {t('auth.confirmEmailDone')}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>{t('auth.modalTitle')}</DialogTitle>
+              <DialogDescription>
+                {t('game.loginToSavePrompt')}
+              </DialogDescription>
+            </DialogHeader>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full font-semibold"
+              disabled={isLoading}
+              onClick={handleGoogleLogin}
+            >
+              <Chrome className="h-4 w-4 text-emerald-400" />
+              {t('auth.googleBtn')}
+            </Button>
+
+            <div className="relative flex items-center justify-center py-1">
+              <Separator />
+              <span className="absolute bg-card px-2.5 text-xs uppercase text-muted-foreground">
+                {t('auth.orEmail')}
+              </span>
+            </div>
+
+            <Tabs
+              value={activeTab}
+              onValueChange={(v) => setActiveTab(v as 'login' | 'register')}
+              className="w-full"
+            >
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="login">{t('auth.loginTab')}</TabsTrigger>
             <TabsTrigger value="register">{t('auth.registerTab')}</TabsTrigger>
@@ -302,7 +374,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ open, onOpenChange }) => {
               </Button>
             </form>
           </TabsContent>
-        </Tabs>
+            </Tabs>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

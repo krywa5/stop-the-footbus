@@ -172,6 +172,11 @@ export const en = {
     nickOptionalLabel: 'In-game Nickname (optional — replaces first name)',
     loginSubmit: 'Sign In',
     registerSubmit: 'Create Free Account',
+    confirmEmailTitle: 'Confirm your email address',
+    confirmEmailBody:
+      'We sent a verification link to {{email}}. Check your inbox (and Spam folder) and click the link to activate your account before signing in.',
+    confirmEmailGoToLogin: 'Go to Sign In',
+    confirmEmailDone: 'Got it, close',
   },
   profile: {
     title: 'Player Profile',
