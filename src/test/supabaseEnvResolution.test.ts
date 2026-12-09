@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   isLocalhostHostname,
+  normalizeSupabaseUrl,
   resolveSupabaseEnvironment,
 } from '@/lib/supabase';
 
 describe('Supabase Environment Separation — Localhost (DEV) vs Hosting (PROD)', () => {
+  it('strips accidental /rest/v1/ suffix from Supabase Data API URLs', () => {
+    expect(
+      normalizeSupabaseUrl('https://qtztfrqkpbsdzqfxwldg.supabase.co/rest/v1/'),
+    ).toBe('https://qtztfrqkpbsdzqfxwldg.supabase.co');
+    expect(
+      normalizeSupabaseUrl('https://zlsraajftrlyhribbtat.supabase.co/rest/v1'),
+    ).toBe('https://zlsraajftrlyhribbtat.supabase.co');
+  });
+
   it('recognizes localhost and loopback hostnames accurately', () => {
     expect(isLocalhostHostname('localhost')).toBe(true);
     expect(isLocalhostHostname('127.0.0.1')).toBe(true);

@@ -43,6 +43,21 @@ function cleanEnvValue(val: string | undefined): string | null {
 }
 
 /**
+ * Normalizes a Supabase Project URL by stripping accidental subpaths like `/rest/v1/` or `/auth/v1/`
+ * copied from the Supabase Data API settings page, preventing `/rest/v1/rest/v1/...` 404 errors.
+ */
+export function normalizeSupabaseUrl(val: string | undefined): string | null {
+  const cleaned = cleanEnvValue(val);
+  if (!cleaned) return null;
+  try {
+    const parsed = new URL(cleaned);
+    return parsed.origin;
+  } catch {
+    return cleaned.replace(/\/(rest|auth|storage|realtime)\/v1\/?$/i, '').replace(/\/+$/, '');
+  }
+}
+
+/**
  * Resolves completely separate Supabase database credentials for:
  * - `localhost` / development (`.env.development` / `VITE_SUPABASE_DEV_*`)
  * - hosted production (`.env.production` / hosting dashboard `VITE_SUPABASE_PROD_*` or `VITE_SUPABASE_*`)
@@ -53,11 +68,11 @@ export function resolveSupabaseEnvironment(
   const localHost = isLocalhostHostname(input.hostname);
   const isDevEnvironment = Boolean(input.isViteDev) || localHost;
 
-  const devUrl = cleanEnvValue(input.supabaseDevUrl);
+  const devUrl = normalizeSupabaseUrl(input.supabaseDevUrl);
   const devKey = cleanEnvValue(input.supabaseDevAnonKey);
-  const prodUrl = cleanEnvValue(input.supabaseProdUrl);
+  const prodUrl = normalizeSupabaseUrl(input.supabaseProdUrl);
   const prodKey = cleanEnvValue(input.supabaseProdAnonKey);
-  const genericUrl = cleanEnvValue(input.supabaseUrl);
+  const genericUrl = normalizeSupabaseUrl(input.supabaseUrl);
   const genericKey = cleanEnvValue(input.supabaseAnonKey);
 
   const isSameUrlWarning = Boolean(
