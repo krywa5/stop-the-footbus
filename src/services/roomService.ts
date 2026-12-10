@@ -13,6 +13,7 @@ import type {
   JoinRoomErrorReason,
   MultiplayerRoom,
   PlayerBanRecord,
+  RoomChatMessage,
   RoomParticipant,
   RoomSettings,
   RoundAnswersMap,
@@ -170,6 +171,7 @@ function mapDbRowToRoom(row: {
     usedLetters: st.usedLetters ?? [],
     currentRoundNumber: st.currentRoundNumber ?? 0,
     rounds: st.rounds ?? [],
+    chatMessages: st.chatMessages ?? [],
     lastModeration: st.lastModeration ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -202,6 +204,7 @@ async function saveRoomState(room: MultiplayerRoom): Promise<MultiplayerRoom> {
           usedLetters: updatedRoom.usedLetters,
           currentRoundNumber: updatedRoom.currentRoundNumber,
           rounds: updatedRoom.rounds,
+          chatMessages: updatedRoom.chatMessages ?? [],
           lastModeration: updatedRoom.lastModeration ?? null,
         },
         updated_at: updatedRoom.updatedAt,
@@ -294,6 +297,7 @@ export async function createMultiplayerRoom(params: {
       usedLetters: [],
       currentRoundNumber: 0,
       rounds: [],
+      chatMessages: [],
     };
 
     const { data, error } = await supabase
@@ -333,6 +337,7 @@ export async function createMultiplayerRoom(params: {
     usedLetters: [],
     currentRoundNumber: 0,
     rounds: [],
+    chatMessages: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -769,10 +774,12 @@ export async function finalizeAndValidateCurrentRound(
 export async function submitVarChallengeOrVote(params: {
   roomCode: string;
   voterParticipantId: string;
+  voterDisplayName?: string;
   targetParticipantId: string;
   targetDisplayName: string;
   category: CategoryId;
   voteApproveChange: boolean;
+  reason?: string;
 }): Promise<MultiplayerRoom> {
   const room = await fetchRoomByCode(params.roomCode);
   if (!room || room.phase !== 'round_results') {
@@ -790,6 +797,13 @@ export async function submitVarChallengeOrVote(params: {
   let challengeIdx = challenges.findIndex((c) => c.id === challengeKey);
 
   if (challengeIdx === -1) {
+    const cleanReason = (params.reason ?? '').trim();
+    if (cleanReason.length < 3) {
+      throw new Error('Podaj powód zgłoszenia VAR (min. 3 znaki).');
+    }
+    const initiator = room.participants.find(
+      (p) => p.participantId === params.voterParticipantId,
+    );
     const created: VarChallenge = {
       id: challengeKey,
       roundNumber: round.roundNumber,
@@ -798,7 +812,10 @@ export async function submitVarChallengeOrVote(params: {
       category: params.category,
       rawInput: cell.rawInput,
       proposedValid: !cell.isValid,
+      reason: cleanReason,
       initiatedByParticipantId: params.voterParticipantId,
+      initiatedByDisplayName:
+        params.voterDisplayName ?? initiator?.displayName,
       votesApprove: [params.voterParticipantId],
       votesReject: [],
       resolved: false,
@@ -877,6 +894,43 @@ export async function submitVarChallengeOrVote(params: {
   });
 }
 
+export async function sendRoomChatMessage(params: {
+  roomCode: string;
+  participantId: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  rankPoints?: number;
+  text: string;
+  roundNumber: number;
+}): Promise<MultiplayerRoom> {
+  const cleanText = params.text.trim();
+  if (!cleanText) {
+    throw new Error('Wiadomość nie może być pusta.');
+  }
+
+  const room = await fetchRoomByCode(params.roomCode);
+  if (!room) throw new Error('Room not found');
+
+  const newMessage: RoomChatMessage = {
+    id: `msg_${crypto.randomUUID()}`,
+    participantId: params.participantId,
+    displayName: params.displayName,
+    avatarUrl: params.avatarUrl ?? null,
+    rankPoints: params.rankPoints ?? 0,
+    text: cleanText.slice(0, 300),
+    roundNumber: params.roundNumber,
+    createdAt: new Date().toISOString(),
+  };
+
+  const existing = room.chatMessages ?? [];
+  const nextMessages = [...existing, newMessage].slice(-100);
+
+  return saveRoomState({
+    ...room,
+    chatMessages: nextMessages,
+  });
+}
+
 export async function finishMultiplayerMatch(
   roomCode: string,
 ): Promise<MultiplayerRoom> {
@@ -897,6 +951,7 @@ export async function resetRoomToLobby(
     usedLetters: [],
     currentRoundNumber: 0,
     rounds: [],
+    chatMessages: [],
     participants: room.participants.map((p) => ({
       ...p,
       totalScore: 0,

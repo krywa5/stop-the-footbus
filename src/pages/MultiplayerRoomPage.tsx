@@ -51,6 +51,7 @@ import {
   moderateRoomParticipant,
   resetRoomToLobby,
   RoomJoinError,
+  sendRoomChatMessage,
   startNextMultiplayerRound,
   subscribeToRoomUpdates,
   submitVarChallengeOrVote,
@@ -685,15 +686,32 @@ export const MultiplayerRoomPage: React.FC = () => {
           participants={room.participants}
           currentParticipantId={participantId}
           isHost={isHost}
+          chatMessages={room.chatMessages ?? []}
+          onSendChatMessage={async (text) => {
+            await sendRoomChatMessage({
+              roomCode: room.code,
+              participantId,
+              displayName:
+                currentParticipant?.displayName ?? t('common.guest'),
+              avatarUrl: currentParticipant?.avatarUrl ?? null,
+              rankPoints: currentParticipant?.rankPoints ?? 0,
+              text,
+              roundNumber: currentRound.roundNumber,
+            });
+            await queryClient.invalidateQueries({ queryKey: roomQueryKey });
+          }}
           onTriggerOrVoteVar={async (params: {
             targetParticipantId: string;
             targetDisplayName: string;
             category: CategoryId;
             voteApproveChange: boolean;
+            reason?: string;
           }) => {
             await submitVarChallengeOrVote({
               roomCode: room.code,
               voterParticipantId: participantId,
+              voterDisplayName:
+                currentParticipant?.displayName ?? t('common.guest'),
               ...params,
             });
             await queryClient.invalidateQueries({ queryKey: roomQueryKey });

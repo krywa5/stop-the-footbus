@@ -132,10 +132,23 @@ export interface VarChallenge {
   category: CategoryId;
   rawInput: string;
   proposedValid: boolean;
+  reason: string;
   initiatedByParticipantId: string;
+  initiatedByDisplayName?: string;
   votesApprove: string[]; // participantIds voting to set isValid = proposedValid
   votesReject: string[]; // participantIds voting against the change
   resolved: boolean;
+}
+
+export interface RoomChatMessage {
+  id: string;
+  participantId: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  rankPoints?: number;
+  text: string;
+  roundNumber: number;
+  createdAt: string;
 }
 
 export interface RoundRecord {
@@ -183,6 +196,7 @@ export interface MultiplayerRoom {
   usedLetters: LatinLetter[];
   currentRoundNumber: number;
   rounds: RoundRecord[];
+  chatMessages?: RoomChatMessage[];
   lastModeration?: RoomModerationNotice | null;
   createdAt: string;
   updatedAt: string;

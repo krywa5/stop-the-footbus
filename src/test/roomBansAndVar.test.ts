@@ -6,6 +6,7 @@ import {
   listPublicRooms,
   moderateRoomParticipant,
   RoomJoinError,
+  sendRoomChatMessage,
   startNextMultiplayerRound,
   submitVarChallengeOrVote,
   syncDraftAnswersInRoom,
@@ -213,16 +214,37 @@ describe('Multiplayer Rooms — Public/Private Visibility, Kick, Room Ban, Globa
     expect(validated.rounds[0].results.user_u2.term?.isValid).toBe(false);
     expect(validated.rounds[0].roundScores.user_u2).toBe(0);
 
-    // Player 2 initiates VAR (1/2 votes -> majority in 2-player room is 2)
+    // Initiating VAR without a reason is rejected
+    await expect(
+      submitVarChallengeOrVote({
+        roomCode: room.code,
+        voterParticipantId: 'user_u2',
+        targetParticipantId: 'user_u2',
+        targetDisplayName: 'Gracz2',
+        category: 'term',
+        voteApproveChange: true,
+        reason: ' ',
+      }),
+    ).rejects.toThrowError(/powód/i);
+
+    // Player 2 initiates VAR with a required reason (1/2 votes -> majority in 2-player room is 2)
     const afterFirstVote = await submitVarChallengeOrVote({
       roomCode: room.code,
       voterParticipantId: 'user_u2',
+      voterDisplayName: 'Gracz2',
       targetParticipantId: 'user_u2',
       targetDisplayName: 'Gracz2',
       category: 'term',
       voteApproveChange: true,
+      reason: 'To znane określenie używane przez komentatorów',
     });
     expect(afterFirstVote.rounds[0].varChallenges[0].resolved).toBe(false);
+    expect(afterFirstVote.rounds[0].varChallenges[0].reason).toBe(
+      'To znane określenie używane przez komentatorów',
+    );
+    expect(
+      afterFirstVote.rounds[0].varChallenges[0].initiatedByDisplayName,
+    ).toBe('Gracz2');
 
     // Host also votes to approve (2/2 votes -> majority reached -> flipped to valid & 20 pts sole valid!)
     const afterSecondVote = await submitVarChallengeOrVote({
@@ -240,5 +262,41 @@ describe('Multiplayer Rooms — Public/Private Visibility, Kick, Room Ban, Globa
       afterSecondVote.participants.find((p) => p.participantId === 'user_u2')
         ?.totalScore,
     ).toBe(20);
+  });
+
+  it('sends and persists room chat messages for players', async () => {
+    const room = await createMultiplayerRoom({
+      name: 'Pokój z Czatem',
+      isPublic: true,
+      maxPlayers: 4,
+      settings: defaultSettings,
+      hostUserId: 'u1',
+      hostDisplayName: 'HostOne',
+      hostAvatarUrl: null,
+      hostRankPoints: 15,
+    });
+
+    const afterMsg1 = await sendRoomChatMessage({
+      roomCode: room.code,
+      participantId: 'user_u1',
+      displayName: 'HostOne',
+      rankPoints: 15,
+      text: 'Dobra runda panowie!',
+      roundNumber: 1,
+    });
+
+    const afterMsg2 = await sendRoomChatMessage({
+      roomCode: room.code,
+      participantId: 'user_u2',
+      displayName: 'Gracz2',
+      rankPoints: 0,
+      text: 'Dzięki, zaraz zgłaszam VAR!',
+      roundNumber: 1,
+    });
+
+    expect(afterMsg1.chatMessages).toHaveLength(1);
+    expect(afterMsg2.chatMessages).toHaveLength(2);
+    expect(afterMsg2.chatMessages?.[0].text).toBe('Dobra runda panowie!');
+    expect(afterMsg2.chatMessages?.[1].displayName).toBe('Gracz2');
   });
 });
