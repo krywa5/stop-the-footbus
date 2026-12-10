@@ -24,6 +24,7 @@ import {
   playRefereeWhistle,
   playStopFootbusAlert,
 } from '@/lib/soundEffects';
+import { useActiveRoundHudStore } from '@/store/useActiveRoundHudStore';
 import { cn } from '@/lib/utils';
 import type {
   CategoryId,
@@ -259,6 +260,19 @@ export const RoundActiveBoard: React.FC<RoundActiveBoardProps> = ({
     Math.round((remainingSeconds / roundDurationSeconds) * 100),
   );
   const isUrgent = remainingSeconds <= 10 || Boolean(countdownEndsAt);
+
+  const setRoundHud = useActiveRoundHudStore((s) => s.setRoundHud);
+  const clearRoundHud = useActiveRoundHudStore((s) => s.clearRoundHud);
+
+  useEffect(() => {
+    setRoundHud({ letter, remainingSeconds, isUrgent });
+  }, [letter, remainingSeconds, isUrgent, setRoundHud]);
+
+  useEffect(() => {
+    return () => {
+      clearRoundHud();
+    };
+  }, [clearRoundHud]);
 
   const handleStopClick = () => {
     if (!canStopFootbus) return;

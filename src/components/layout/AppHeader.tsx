@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Bus,
+  Clock,
   Gamepad2,
   Globe,
   LogIn,
@@ -30,6 +31,7 @@ import { AUTH_PROFILE_QUERY_KEY, useAuthProfile } from '@/hooks/useAuthProfile';
 import { databaseEnv } from '@/lib/supabase';
 import { signOutUser } from '@/services/authService';
 import { usePreferencesStore } from '@/store/usePreferencesStore';
+import { useActiveRoundHudStore } from '@/store/useActiveRoundHudStore';
 import { cn, resolveProfileDisplayName } from '@/lib/utils';
 
 export const AppHeader: React.FC = () => {
@@ -42,6 +44,11 @@ export const AppHeader: React.FC = () => {
   const toggleSoundMuted = usePreferencesStore((s) => s.toggleSoundMuted);
   const language = usePreferencesStore((s) => s.language);
   const setLanguage = usePreferencesStore((s) => s.setLanguage);
+
+  const roundHudActive = useActiveRoundHudStore((s) => s.isActive);
+  const roundHudLetter = useActiveRoundHudStore((s) => s.letter);
+  const roundHudRemaining = useActiveRoundHudStore((s) => s.remainingSeconds);
+  const roundHudUrgent = useActiveRoundHudStore((s) => s.isUrgent);
 
   const handleToggleLanguage = () => {
     const next = language === 'pl' ? 'en' : 'pl';
@@ -70,8 +77,23 @@ export const AppHeader: React.FC = () => {
                 <Bus className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
               </span>
               <span className="whitespace-nowrap text-sm sm:text-lg">
-                <span className="hidden min-[380px]:inline">Stop the </span>
-                <span className="text-emerald-400">Footbus</span>
+                <span
+                  className={cn(
+                    roundHudActive
+                      ? 'hidden min-[440px]:inline'
+                      : 'hidden min-[380px]:inline',
+                  )}
+                >
+                  Stop the{' '}
+                </span>
+                <span
+                  className={cn(
+                    'text-emerald-400',
+                    roundHudActive && 'hidden min-[360px]:inline',
+                  )}
+                >
+                  Footbus
+                </span>
               </span>
               {databaseEnv.environment === 'development' && (
                 <span
@@ -118,6 +140,38 @@ export const AppHeader: React.FC = () => {
               )}
             </nav>
           </div>
+
+          {/* Mobile Sticky Active-Round HUD: Drawn Letter + Countdown Timer */}
+          {roundHudActive && roundHudLetter && (
+            <div
+              data-testid="mobile-header-round-hud"
+              aria-live="off"
+              className="flex md:hidden items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-2 py-1 shadow-inner shrink-0"
+            >
+              <span
+                title={`${t('common.letter')}: ${roundHudLetter}`}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-400/70 bg-emerald-500/25 font-black text-sm text-white"
+              >
+                {roundHudLetter}
+              </span>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-xs font-extrabold tabular-nums transition-colors',
+                  roundHudUrgent
+                    ? 'bg-red-500/25 text-red-200 border border-red-500/60 animate-pulse-urgent'
+                    : 'bg-secondary/70 text-emerald-200',
+                )}
+              >
+                <Clock
+                  className={cn(
+                    'h-3.5 w-3.5 shrink-0',
+                    roundHudUrgent ? 'text-red-400' : 'text-emerald-400',
+                  )}
+                />
+                <span>{roundHudRemaining}s</span>
+              </span>
+            </div>
+          )}
 
           {/* Right: Controls & Profile / Mobile Menu */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
